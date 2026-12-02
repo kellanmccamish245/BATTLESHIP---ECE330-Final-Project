@@ -19,7 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "usb_host.h"
-#include "seg7.h"
+#include "tmpl.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -33,8 +33,10 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
-
+// #define ADC_CHANNEL 0
+// #define ADC_CHANNEL 1
+// #define ADC_CHANNEL 2
+// #define ADC_CHANNEL 3
 
 /* USER CODE END PD */
 
@@ -60,54 +62,14 @@ int DelayValue = 50;
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_TIM7_Init(void);
-void MX_USB_HOST_Process(void);
+//void MX_USB_HOST_Process(void);
 
 /* USER CODE BEGIN PFP */
-//void Play_Note(int note,int size,int tempo,int space);
-//extern void Seven_Segment_Digit (unsigned char digit, unsigned char hex_char, unsigned char dot);
-//extern void Seven_Segment(unsigned int HexValue);
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
-char ramp = 0;
-char RED_BRT = 0;
-char GREEN_BRT = 0;
-char BLUE_BRT = 0;
-char RED_STEP = 1;
-char GREEN_STEP = 2;
-char BLUE_STEP = 3;
-char DIM_Enable = 0;
-char Music_ON = 0;
-int TONE = 0;
-int COUNT = 0;
-int INDEX = 0;
-int Note = 0;
-int Save_Note = 0;
-int Vibrato_Depth = 1;
-int Vibrato_Rate = 40;
-int Vibrato_Count = 0;
-char Animate_On = 0;
-char Message_Length = 0;
-char *Message_Pointer;
-char *Save_Pointer;
-int Delay_msec = 0;
-int Delay_counter = 0;
-
-int CRC_Tx = 0x0325223d;
-int CRC_Rx = 0;
-
-/* HELLO ECE-330L */
-char Message[] =
-		{SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,
-		CHAR_D,CHAR_O,CHAR_G,CHAR_S,SPACE,SPACE,CHAR_C,CHAR_A,CHAR_T,SPACE,SPACE,
-		SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE,SPACE};
-
-/* Declare array for Song */
-Music Song[100];
-
 
 /* USER CODE END 0 */
 
@@ -126,10 +88,6 @@ int main(void)
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
   HAL_Init();
 
-  /* USER CODE BEGIN Init */
-
-  /* USER CODE END Init */
-
   /* Configure the system clock */
   SystemClock_Config();
 
@@ -139,10 +97,6 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
-  //MX_I2C1_Init();
-  //MX_I2S3_Init();
-  //MX_SPI1_Init();
-  //MX_USB_HOST_Init();
   MX_TIM7_Init();
   /* USER CODE BEGIN 2 */
 
@@ -154,73 +108,21 @@ int main(void)
   GPIOE->ODR = 0xFFFF; // Set all Port E pins high
 
   /*** Configure ADC1 ***/
-  RCC->APB2ENR |= 1<<8;  // Turn on ADC1 clock by forcing bit 8 to 1 while keeping other bits unchanged
-  ADC1->SMPR2 |= 1; // 15 clock cycles per sample
-  ADC1->CR2 |= 1;        // Turn on ADC1 by forcing bit 0 to 1 while keeping other bits unchanged
-
-  /*** Turn on CRC Clock in AHB1ENR to enable CRC hardware ***/
-  RCC->AHB1ENR |= 1<<12;
-
-
-  /*****************************************************************************************************
-  These commands are handled as part of the MX_TIM7_Init() function and don't need to be enabled
-  RCC->AHB1ENR |= 1<<5; // Enable clock for timer 7
-  __enable_irq(); // Enable interrupts
-  NVIC_EnableIRQ(TIM7_IRQn); // Enable Timer 7 Interrupt in the NVIC controller
-  *******************************************************************************************************/
-
-  TIM7->PSC = 199; //250Khz timer clock prescaler value, 250Khz = 50Mhz / 200
-  TIM7->ARR = 1; // Count to 1 then generate interrupt (divide by 2), 125Khz interrupt rate to increment byte counter for 78Hz PWM
-  TIM7->DIER |= 1; // Enable timer 7 interrupt
-  TIM7->CR1 |= 1; // Enable timer counting
+  RCC->APB2ENR |= 1 << 8;                          // ADC1 clock on
+  ADC123_COMMON->CCR |= (1 << 16);                 // ADC clock = PCLK2 / 4 = 21 MHz (within spec)
+  ADC1->SMPR2 |= (4 << 3) | (4 << 6) | (4 << 9);   // 84-cycle sample time on channels 1-3: steadier readings
+  ADC1->CR2 |= 1;                                  // ADC1 on
+  HAL_Delay(1);                                    // let the ADC settle before the first conversion
 
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 
-
-
-
-
   while (1)
   {
-	  int i,j;
-
-	  Message_Pointer = &Message[0];
-	  Save_Pointer = &Message[0];
-	  Message_Length = sizeof(Message)/sizeof(Message[0]);
-	  Delay_msec = 200;
-	  Animate_On = 1;
-
-	  //********* Reset CRC value ********************
-	  CRC->CR = 1; /***Reset the CRC generator to 0xFFFFFFFF using the CRC Control Register ***/
-	  //********* Calculate CRC **********************
-	  for(i=0; i<Message_Length; i++){
-		  CRC->DR = (unsigned char)Message[i]; //
-	  }
-	  //********* Read CRC value into CRC_Rx  ********
-	  CRC_Rx = CRC->DR;
-
-	  GPIOD->ODR = CRC_Rx ^ CRC_Tx;  //XOR the sent and received CRC values and display on LEDs
-
-
-	  HAL_Delay(5000);           // Delay 5 seconds to allow message to scroll
-
-	  Animate_On = 0;            // Stop scrolling message
-	  Seven_Segment(CRC_Tx);     // Display CRC for sent message
-	  HAL_Delay(1000);           // Delay 1 second
-	  for (i=0 ; i<8 ; i++)      // Clear the display
-	  	  {
-	  		  Seven_Segment_Digit(i,SPACE,0);
-	  	  }
-
-	  HAL_Delay(500);           // Delay 1/2 second
-	  Seven_Segment(CRC_Rx);    // Display CRC calculated from received message
-	  HAL_Delay(1000);          // Delay for 1 second
-
-
-    /* USER CODE BEGIN 3 */
+    input_poll(); // switches, PC10 button, potentiometers -> cursor
+    game_logic(); // run the current state once, change state if needed
   }
   /* USER CODE END 3 */
 }
