@@ -1,6 +1,18 @@
 
+/** 
+ * Battleship for the STM32F407 (ECE 330L final project)
+ *
+ * @file tmpl.h
+ *
+ * @author Jacob Smith
+ */
+
 // headers
-#include "main.h"
+#ifndef TMPL_H
+#define TMPL_H
+
+#include <stdbool.h>
+#include "main.h" // HAL and the pin names
 #include "seg7.h"
 
 // enumeration definitions
@@ -63,3 +75,9 @@ typedef struct
 } player;
 
 typedef void (fn_state) ( void );
+
+extern void input_poll(void);  // main loop: read switches, PC10 and pots
+extern void game_logic(void);  // main loop: run the state machine once
+extern void timer_step(void);  // SysTick (1 ms): time count + display refresh  
+
+#endif /* TMPL_H */
